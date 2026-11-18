@@ -28,7 +28,6 @@
 // константы определенные препроцессором
 //------------------------------------------------------------
 // ------------------------------------------------------------------ КОНФИГ
-#define PIN_PULSE 7               // вход импульсов
 #define PCNT_UNIT_ENG PCNT_UNIT_0 // на S2 доступны 0..3
 
 #define PULSES_PER_REV 1.0f     // импульсов на оборот
@@ -45,23 +44,25 @@
 
 #define INIT_KEY 6 // ключ первого запуска. 0-254, на выбор
 
-#define NOM_PIN_BLUE_LED 15 // номер Pin Синий светодиод
+#define NOM_PIN_BLUE_LED 15 // номер Pin. Выход. Синий светодиoд
 // --- НАСТРОЙКА ПИНОВ ---
-#define PIN_TORCH_ON_INPUT 34
-#define PIN_ARC_OK_OUTPUT 35
-#define PIN_RELAY_SELECT 33
-
-#define THC_Z_STEP_PIN 16
-#define THC_Z_DIR_PIN 17
-#define PIN_ARC_VOLTAGE_ADC 1
+#define PIN_PULSE 7           // номер Pin. Вход аппаратного счетчика. Напряжение дуги
+#define PIN_TORCH_ON_INPUT 34 // номер Pin. Вход. Сигнал включения дуги от FluidNC
+#define PIN_ARC_OK_OUTPUT 35  // номер Pin. Выход. Сигнал разрешения движения по X/Y от FluidNC
+#define PIN_RELAY_SELECT 33   // номер Pin. Выход. Реле выбора управления осью Z между FluidNC и THC
+#define THC_Z_STEP_PIN 16     // номер Pin. Выход. Шаговый импульс оси Z
+#define THC_Z_DIR_PIN 17      // номер Pin. Выход. Направление оси Z
 
 #define DEFAULT_TIME_BOUNCE_BTN_MS 50 // Дефолтное время дребезга кнопок в милисекундах
 
-#define NOM_PIN_ENC_TOLEFT 5  // номер Pin. Энкодер. Влево
-#define NOM_PIN_ENC_TORIGHT 6 // номер Pin. Энкодер. Вправо
-#define NOM_PIN_ENC_BTN 3     // номер Pin. Энкодер. Кнопка
-#define NOM_PIN_BUZZER 4      // номер Pin. Буззер
-#define NOM_PIN_SLIDER 8      // номер Pin. Слайдер для выставления напряжения дуги
+#define NOM_PIN_BTNUP 2        // номер Pin. Вход. Кнопка. Вверх
+#define NOM_PIN_BTNDOWN 3      // номер Pin. Вход. Кнопка. Вниз
+#define NOM_PIN_BTNOK 4        // номер Pin. Вход. Кнопка. Ок
+#define NOM_PIN_BUZZER 5       // номер Pin. Выход. Буззер
+#define NOM_PIN_SLIDER 8       // номер Pin. Аналоговый вход. Слайдер для выставления напряжения дуги
+#define NOM_PIN_LIMIT_SWITCH 9 // номер Pin. Вход. Концевик Z верхнее положение
+#define NOM_PIN_UP_OUTPUT 11   // номер Pin. Выход. Команда вверх, если управление идет от внешней платы
+#define NOM_PIN_DOWN_OUTPUT 10 // номер Pin. Выход. Команда вниз, если управление идет от внешней платы
 
 #define MS_100 20  // милисекунды для моргания
 #define MS_300 20  // милисекунды для моргания
@@ -79,8 +80,6 @@ uint16_t FregTest;
 const int CENTER_VAL = 140; // Центральная точка (12-бит АЦП: 0 - 4095)
 const int TOLERANCE = 3;    // Допуск (зона нечувствительности)
 const int MAX_SPEED = 4000; // Максимальная скорость мотора (шагов/сек)
-
-Encoder Enc(NOM_PIN_ENC_TOLEFT, NOM_PIN_ENC_TORIGHT, -1, TYPE2); // объявим энкодер класс
 
 //------------------------------------------------------------
 // глобальные переменные
@@ -137,9 +136,11 @@ StructForMem FlashMemory;      // объявляем структуру для �
 EEManager Memory(FlashMemory); // передаём нашу переменную (фактически её адрес)
 //------------------------------------------------------------
 
-DIn BtnEnc{false, DEFAULT_TIME_BOUNCE_BTN_MS}; // класс. Кнопка энкодера
-
+DIn BtnUp{false, DEFAULT_TIME_BOUNCE_BTN_MS};   // класс. Кнопка выбора вверх в меню
+DIn BtnDown{false, DEFAULT_TIME_BOUNCE_BTN_MS}; // класс. Кнопка выбора вниз в меню
+DIn BtnOk{false, DEFAULT_TIME_BOUNCE_BTN_MS};   // класс. Кнопка подтверждения выбора в меню
 DIn TorchOn(false, DEFAULT_TIME_BOUNCE_BTN_MS); // класс. Сигнал включения дуги
+DIn LimitZ(false, DEFAULT_TIME_BOUNCE_BTN_MS);  // класс. Концевик Z верхнее положение
 
 AIn AInArcVoltage; // Аналоговый вход. Напряжение дуги
 AIn AInSetVoltage; // Аналоговый вход. Задатчик напряжения дуги
@@ -368,31 +369,39 @@ void setup()
                 PIN_PULSE, (int)PCNT_UNIT_ENG, FILTER_TICKS, s_N);
 
   // инициализируем номера pin на кнопках
-  BtnEnc.ModePin(NOM_PIN_ENC_BTN); // Кнопка. Энкодера"
-  Enc.setTickMode(AUTO);
-  BuzzerWarning.Init(1000, 1000, 4);
+  BtnOk.ModePin(NOM_PIN_BTNOK);         // Кнопка. Сигнал подтверждения выбора в меню
+  BtnUp.ModePin(NOM_PIN_BTNUP);         // Кнопка. Сигнал выбора вверх в меню
+  BtnDown.ModePin(NOM_PIN_BTNDOWN);     // Кнопка. Сигнал выбора вниз в меню
+  LimitZ.ModePin(NOM_PIN_LIMIT_SWITCH); // Кнопка. Сигнал концевика Z верхнее положение
+  BuzzerWarning.Init(50, 50, 1);        // моргание 1 раз по 50 мсек
 
-  setCpuFrequencyMhz(240);
+  setCpuFrequencyMhz(240); // Устанавливаем частоту CPU в 240 МГц
 
-  ReservMemoryForScrDisplay();
+  ReservMemoryForScrDisplay(); // резервируем память для дисплея
 
   EEPROM.begin(512); // резервируем блок во флэш памяти
                      //  DefaultValueInit();            // Функция для инициализации значений по умолчанию
                      // SaveValueToFlash(false, true); // Функция сохранения/выгрузки значения из eeprom
 
-  TorchOn.ModePin(PIN_TORCH_ON_INPUT); // Кнопка. Энкодера"
-  pinMode(NOM_PIN_BLUE_LED, OUTPUT);   // выход Синий светодиод
-  pinMode(NOM_PIN_BUZZER, OUTPUT);     // Выход. Буззер
-  pinMode(PIN_ARC_OK_OUTPUT, OUTPUT);
-  pinMode(PIN_RELAY_SELECT, OUTPUT);
-  pinMode(THC_Z_STEP_PIN, OUTPUT);
-  pinMode(THC_Z_DIR_PIN, OUTPUT);
+  TorchOn.ModePin(PIN_TORCH_ON_INPUT); // Кнопка. Сигнал включения дуги
 
-  digitalWrite(PIN_ARC_OK_OUTPUT, LOW);
-  digitalWrite(PIN_RELAY_SELECT, LOW);
-  digitalWrite(THC_Z_STEP_PIN, LOW);
+  pinMode(NOM_PIN_BLUE_LED, OUTPUT);    // выход Синий светодиод
+  pinMode(NOM_PIN_BUZZER, OUTPUT);      // выход Буззер
+  pinMode(PIN_ARC_OK_OUTPUT, OUTPUT);   // Выход. Сигнал разрешения движения по X/Y от FluidNC
+  pinMode(PIN_RELAY_SELECT, OUTPUT);    // Выход. Реле выбора управления осью Z между FluidNC и THC
+  pinMode(THC_Z_STEP_PIN, OUTPUT);      // Выход. Шаговый импульс оси Z
+  pinMode(THC_Z_DIR_PIN, OUTPUT);       // Выход. Направление оси Z
+  pinMode(NOM_PIN_DOWN_OUTPUT, OUTPUT); // Выход. Команда вниз, если управление идет от внешней платы
+  pinMode(NOM_PIN_UP_OUTPUT, OUTPUT);   // Выход. Команда вверх, если управление идет от внешней платы
+
+  digitalWrite(PIN_ARC_OK_OUTPUT, LOW);      // Выход. Сигнал разрешения движения по X/Y от FluidNC
+  digitalWrite(PIN_RELAY_SELECT, LOW);       //  Выход. Реле выбора управления осью Z между FluidNC и THC
+  digitalWrite(THC_Z_STEP_PIN, LOW);         // Выход. Шаговый импульс оси Z
+  digitalWrite(THC_Z_DIR_PIN, LOW);          // Выход. Направление оси Z
+  digitalWrite(NOM_PIN_DOWN_OUTPUT, LOW);    // Выход. Команда вниз, если управление идет от внешней платы
+  digitalWrite(NOM_PIN_UP_OUTPUT, LOW);      // Выход. Команда вверх, если управление идет от внешней платы
   AInSetVoltage.InitUnreliability(50, 8100); // Проиницилизируем диапазон недостоверности слайдера
-  setup_stepper();
+  setup_stepper();                           // Настройка шаговика
 
   Serial.print("Свободно памяти: ");
   Serial.println(ESP.getFreeHeap());
@@ -430,7 +439,7 @@ void setup()
 
 void loop()
 {
-  if (Enc.isLeft())
+  if (BtnDown.Q)
   {
     BtnMenuDown = true;
   }
@@ -438,7 +447,7 @@ void loop()
   // Serial.print("BtnMenuDown = ");
   // Serial.println(BtnMenuDown);
 
-  if (Enc.isRight())
+  if (BtnUp.Q)
   {
     BtnMenuUp = true;
   }
@@ -456,7 +465,7 @@ void loop()
     }
 
     AInArcVoltage._KoeffFiltr = map(Ref.Sensitivity, 0, 10000.0, 0, 100.0); // переведем коэфициент фильтрации из % в 0-10000
-    ArcVoltage = AInArcVoltage.Filtr1th(Volt);                              // вызываем функцию фильтрации напряяжения дуги
+    ArcVoltage = AInArcVoltage.Filtr1th(Volt);                              // вызываем функцию фильтрации напряжения дуги
 
     // Serial.printf("F = %10.3f Hz | Напряжение = %9.2f | N = %-6u | events = %u\n",
     //               g_freqHz, ArcVoltage, s_N, s_events);
@@ -474,15 +483,19 @@ void TaskDisplayCicle(void *pvParameters)
     ArrScr.RefreshData(BtnMenuOk, BtnMenuDown, BtnMenuUp);
     if (BtnMenuOk)
     {
+      BuzzerWarning.Start = true; // вызываем функцию моргания
       BtnMenuOk = false;
     } // кнопка меню Ok для Task дисплей
     if (BtnMenuUp)
     {
-      BtnMenuUp = false; // кнопка меню Вверх для Task дисплей
+      BtnMenuUp = false;          // кнопка меню Вверх для Task дисплей
+      BuzzerWarning.Start = true; // вызываем функцию моргания
     }
     if (BtnMenuDown)
-      BtnMenuDown = false; // кнопка меню Вниз для Task дисплей
-
+    {
+      BtnMenuDown = false;        // кнопка меню Вниз для Task дисплей
+      BuzzerWarning.Start = true; // вызываем функцию моргания
+    }
     //------------------------------------------------------------
     // возврат к заводским настройкам
     //------------------------------------------------------------
@@ -557,6 +570,7 @@ void Task2code(void *pvParameters)
     // // TestLive();
 
     bool torchOnSignal = TorchOn.ReadDIn();                                                                             // Считываем сигнал включения дуги
+    bool LimitUpperZ = LimitZ.ReadDIn();                                                                                // Считываем сигнал концевика Z верхнее положение
     AInSetVoltage.Init(NOM_PIN_SLIDER, 3000, 50, 8100, Ref.TechMinVoltagePotenciometr, Ref.TechMaxVoltagePotenciometr); // каждый раз переинициализируем в зависимости от значений миниммума максимума
     AInSetVoltage.Value();                                                                                              // Считываем значение слайдера
 
@@ -576,8 +590,8 @@ void Task2code(void *pvParameters)
       }
       break;
 
-    case PIERCING:        //
-      if (!torchOnSignal) // Если сигнал включения дуги пропал, то возвращаемся в состояние ожидания
+    case PIERCING:                       //
+      if (!torchOnSignal or LimitUpperZ) // Если сигнал включения дуги пропал, то возвращаемся в состояние ожидания или если сработал концевик Z верхнее положение, то возвращаемся в состояние ожидания
       {
         currentState = IDLE;
         digitalWrite(PIN_RELAY_SELECT, LOW);
@@ -592,7 +606,7 @@ void Task2code(void *pvParameters)
       break;
 
     case ACTIVE_CUTTING:
-      if (!torchOnSignal) // Если сигнал включения дуги пропал, то возвращаемся в состояние ожидания
+      if (!torchOnSignal or LimitUpperZ) // Если сигнал включения дуги пропал, то возвращаемся в состояние ожидания или если сработал концевик Z верхнее положение, то возвращаемся в состояние ожидания
       {
         digitalWrite(PIN_ARC_OK_OUTPUT, LOW);
         digitalWrite(PIN_RELAY_SELECT, LOW); // Отдаем Z обратно FluidNC для холостых переездов
@@ -639,7 +653,6 @@ void Task2code(void *pvParameters)
 
       float ImpPerSec = 60.0 * SetSpeedRPM / Ref.StepAngle; // Пересчет количество импульсов/секунду из об/мин
 
-        
       Serial.println("========");
       Serial.print("Ref.DeltaVoltage = ");
       Serial.println(Ref.DeltaVoltage);
@@ -657,29 +670,46 @@ void Task2code(void *pvParameters)
       {
         // Сигнал ушел вверх — крутим вперед бесконечным аппаратным ШИМ с разгоном
         stepper->runForward();
+        digitalWrite(NOM_PIN_DOWN_OUTPUT, LOW); // Выход. Команда вниз, если управление идет от внешней платы. Сигнал снять
+        digitalWrite(NOM_PIN_UP_OUTPUT, HIGH);  // Выход. Команда вверх, если управление идет от внешней платы. Сигнал установить
       }
       else
       {
         // Сигнал ушел вниз — крутим назад
         stepper->runBackward();
+        digitalWrite(NOM_PIN_DOWN_OUTPUT, HIGH); // Выход. Команда вниз, если управление идет от внешней платы. Сигнал установить
+        digitalWrite(NOM_PIN_UP_OUTPUT, LOW);    // Выход. Команда вверх, если управление идет от внешней платы. Сигнал снять
       }
     }
     else
     {
       // Сигнал внутри допуска — даем команду аппаратного плавного торможения
       stepper->stopMove();
+      digitalWrite(NOM_PIN_DOWN_OUTPUT, LOW); // Выход. Команда вниз, если управление идет от внешней платы. Сигнал снять
+      digitalWrite(NOM_PIN_UP_OUTPUT, LOW);   // Выход. Команда вверх, если управление идет от внешней платы. Сигнал снять
     }
 
-    BtnEnc.ReadDIn();
-    // Enc.tick(); // вызываем функцию считывания показаний энкодера
+    BtnOk.ReadDIn();   // читаем состояние кнопки подтверждения выбора в меню
+    BtnDown.ReadDIn(); // читаем состояние кнопки выбора вниз в меню
+    BtnUp.ReadDIn();   // читаем состояние кнопки выбора вверх в меню
 
-    // Serial.print("BtnEnc.Q = ");
-    // Serial.println(BtnEnc.Q);
-    if (BtnEnc.QOnce())
+    if (BtnOk.QOnce())
     {
       BtnMenuOk = true;
       // Serial.print("BtnMenuOk = ");
       // Serial.println(BtnMenuOk);
+    }
+    if (BtnDown.QOnce())
+    {
+      BtnMenuDown = true;
+      // Serial.print("BtnMenuDown = ");
+      // Serial.println(BtnMenuDown);
+    }
+    if (BtnUp.QOnce())
+    {
+      BtnMenuUp = true;
+      // Serial.print("BtnMenuUp = ");
+      // Serial.println(BtnMenuUp);
     }
 
     //------------------------------------------------------------
@@ -692,7 +722,7 @@ void Task2code(void *pvParameters)
     //------------------------------------------------------------
     // вызов функции повтора моргания
     //------------------------------------------------------------
-
+    BuzzerWarning.Cycle(); // вызываем функцию повтора моргания
     //------------------------------------------------------------
 
     //------------------------------------------------------------
@@ -719,6 +749,7 @@ void DOut()
 {
   // Выход синего диода
   digitalWrite(NOM_PIN_BLUE_LED, Blink100x300ms.Q /*BtnJoystick[1].Q*/);
+  digitalWrite(NOM_PIN_BUZZER, BuzzerWarning.Q); // Выход звукового сигнала
 }
 
 //------------------------------------------------------------
@@ -729,7 +760,6 @@ void SaveValueToFlash(bool DefaultValue, bool FirstScan)
   delay(100);
   if (FirstScan) // если начальная загрузка
   {
-
     // FlashMemory.ConstRaspredTypeMove = CoordTypeMove.Raspred; // переложим в структуру флэш памяти
 
     // проиницилизируем, если первый запуск
