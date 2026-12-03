@@ -13,14 +13,14 @@ StructStr Screens[MAX_QTY_SCR][MAX_STR] = // структура экрана
     {
         // Экран 0 - Главный экран.
         {
-            /*0 */ {"", "Зад. Напр.", "", "В", "", true, true, true, false, 100.0, 8, 0, 0, 400.0, 50.0, 1.0, false, false, false, 0}, // Задание напряжения, В
-            /*1 */ {"", "Текущее Напр.", "", "В", "", true, true, true, true, 100.0, 8, 1, 0, 0.0, 0.0, 0.0, false, false, false, 0}, // Текущее напряжение, В
-            /*2 */ {"", "Гистерезис +-", "", "В", "", true, false, true, false, 3.0, 8, 0, 0, 10.0, 1.0, 0.5, false, false, false, 0}, // Дельта напряжения, В
-            /*3 */ {"", "Чувствительность", "", "%", "", true, false, true, false, 100.0, 8, 0, 0, 100.0, 50.0, 5.0, false, false, false, 0}, // Чувствительность, 50-100%
-            /*4 */ {"", "Скорость", "", "%", "", true, true, true, true, 100.0, 8, 2, 0, 100.0, 50.0, 5.0, false, false, false, 0}, // Скорость, 50-100%
-            /*5 */ {"", "Временные задержки", "", "", "", true, false, false, false, 10.0, 8, 3, 0, 0.0, 0.0, 0.0, false, false, false, 0},
-            /*6 */ {"", "Программа", "", "", "", true, false, false, false, 10.0, 8, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
-            /*7 */ {"", "Сохранить", "", "", "", true, false, false, false, 10.0, 8, 0, 0, 0.0, 0.0, 0.0, true, true, false, 0},
+            /*0 */ {"", "Зад. Напр.", "", " В", "", true, true, true, false, 100.0, 8, 0, 0, 400.0, 50.0, 1.0, false, false, false, 0}, // Задание напряжения, В
+            /*1 */ {"", "Текущее Напр.", "", " В", "", true, true, true, true, 100.0, 8, 1, 0, 0.0, 0.0, 0.0, false, false, false, 0}, // Текущее напряжение, В
+            /*2 */ {"", "Гистерезис +-", "", " В", "", true, false, true, false, 3.0, 8, 0, 0, 10.0, 1.0, 0.5, false, false, false, 0}, // Дельта напряжения, В
+            /*3 */ {"", "Чувствительность", "", " %", "", true, false, true, false, 100.0, 8, 0, 0, 100.0, 50.0, 5.0, false, false, false, 0}, // Чувствительность, 50-100%
+            /*4 */ {"", "Скорость", "", " %", "", true, true, true, true, 100.0, 8, 2, 0, 100.0, 50.0, 5.0, false, false, false, 0}, // Скорость, 50-100%
+            /*5 */ {"", "Временные задержки", "", "", "", false, false, false, false, 1.0, 8, 3, 0, 9.0, 1.0, 1.0, false, false, false, 0}, // Программа №
+            /*6 */ {"", "Программа", "", "", "", true, false, false, false, 10.0, 8, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0}, // Сохранить программу
+            /*7 */ {"", "Сохранить", "", "", "", false, false, false, false, 10.0, 8, 0, 0, 0.0, 0.0, 0.0, true, false, false, 0},
             /*8 */ {"", "", "", "", "", false, false, false, false, 10.0, 8, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
             /*9 */ {"", "", "", "", "", false, false, false, false, 10.0, 8, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
             /*10*/ {"", "", "", "", "", false, false, false, false, 10.0, 8, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
@@ -36,9 +36,9 @@ StructStr Screens[MAX_QTY_SCR][MAX_STR] = // структура экрана
         },
         // Экран 1 - Напряжение
         {
-            /*0 */ {"", "Зад. Напр.", "", "В", "", true, true, true, true, 0.0, 4, 0, 0, 150.0, -50.0, 1.0, false, false, false, 0}, // Заданное напряжение, В
-            /*1 */ {"", "Макс. Напр.", "", "В", "", true, false, true, false, 200.0, 4, 0, 0, 300.0, 150.0, 5.0, false, false, false, 0}, // Заданное напряжение, В. Технический максимум напряжения, при макс значении на потенциометре, В
-            /*2 */ {"", "Мин. Напр.", "", "В", "", true, false, true, false, 100.0, 4, 0, 0, 140.0, 50.0, 5.0, false, false, false, 0}, // Заданное напряжение, В. Технический минимум напряжения, при мин значении на потенциометре, В
+            /*0 */ {"", "Зад. Напр.", "", " В", "", true, true, true, true, 0.0, 4, 0, 0, 150.0, -50.0, 1.0, false, false, false, 0}, // Заданное напряжение, В
+            /*1 */ {"", "Макс. Напр.", "", " В", "", true, false, true, false, 200.0, 4, 0, 0, 300.0, 150.0, 5.0, false, false, false, 0}, // Заданное напряжение, В. Технический максимум напряжения, при макс значении на потенциометре, В
+            /*2 */ {"", "Мин. Напр.", "", " В", "", true, false, true, false, 100.0, 4, 0, 0, 140.0, 50.0, 5.0, false, false, false, 0}, // Заданное напряжение, В. Технический минимум напряжения, при мин значении на потенциометре, В
             /*3 */ {"", "Мин. Напр. Контроля Z", "", "", "", false, false, false, false, 30.0, 4, 0, 0, 50.0, 40.0, 1.0, false, false, false, 0}, // Заданное напряжение, В. Минимальное напряжение выше которого идет контроль оси Z
             /*4 */ {"", "", "", "", "", false, false, false, false, 10.0, 4, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
             /*5 */ {"", "", "", "", "", false, false, false, false, 10.0, 4, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
@@ -61,9 +61,9 @@ StructStr Screens[MAX_QTY_SCR][MAX_STR] = // структура экрана
         {
             /*0 */ {"", "Скорость", "", "%", "", true, true, true, true, 100.0, 5, 0, 4, 100.0, 50.0, 5.0, false, false, false, 0}, // Скорость, 50-100%
             /*1 */ {"", "Угол шага", "", "°", "", true, false, true, false, 1.8, 5, 0, 0, 1.8, 0.9, 0.9, false, false, false, 0}, // Скорость, 50-100%. Угол шага, °
-            /*2 */ {"", "Ускорение", "", "об/мин/сек", "", true, false, true, false, 80.0, 5, 0, 0, 150.0, -50.0, 1.0, false, false, false, 0}, // Скорость, 50-100%. Ускорение
-            /*3 */ {"", "Макс. Скорость", "", "об/мин", "", true, false, true, false, 1200.0, 5, 0, 0, 1800.0, 500.0, 10.0, false, false, false, 0}, // Скорость, 50-100%. Максимальная скорость, об/мин
-            /*4 */ {"", "Мин. Скорость", "", "об/мин", "", true, false, true, false, 100.0, 5, 0, 0, 500.0, 50.0, 10.0, false, false, false, 0}, // Скорость, 50-100%. Минимальная скорость, об/мин
+            /*2 */ {"", "Ускорение", "", " об/мин/сек", "", true, false, true, false, 80.0, 5, 0, 0, 150.0, -50.0, 1.0, false, false, false, 0}, // Скорость, 50-100%. Ускорение
+            /*3 */ {"", "Макс. Скорость", "", " об/мин", "", true, false, true, false, 1200.0, 5, 0, 0, 1800.0, 500.0, 10.0, false, false, false, 0}, // Скорость, 50-100%. Максимальная скорость, об/мин
+            /*4 */ {"", "Мин. Скорость", "", " об/мин", "", true, false, true, false, 100.0, 5, 0, 0, 500.0, 50.0, 10.0, false, false, false, 0}, // Скорость, 50-100%. Минимальная скорость, об/мин
             /*5 */ {"", "", "", "", "", false, false, false, false, 10.0, 5, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
             /*6 */ {"", "", "", "", "", false, false, false, false, 10.0, 5, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
             /*7 */ {"", "", "", "", "", false, false, false, false, 10.0, 5, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
@@ -83,8 +83,8 @@ StructStr Screens[MAX_QTY_SCR][MAX_STR] = // структура экрана
         // Экран 3 - Временные задержки
         {
             /*0 */ {"", "Временные задержки", "", "", "", false, false, false, true, 100.0, 3, 0, 5, 400.0, 50.0, 1.0, false, false, false, 0}, // Временные задержки
-            /*1 */ {"", "Время пробития", "", "мc", "", true, false, true, false, 100.0, 3, 0, 0, 2000.0, 0.0, 50.0, false, false, false, 0}, // Временные задержки. Время пробития, мс
-            /*2 */ {"", "Пауза перед контролем Z", "", "мс", "", true, false, true, false, 3.0, 3, 0, 0, 1000.0, 0.0, 50.0, false, false, false, 0}, // Временные задержки. Время перед началом контроля Z, мс
+            /*1 */ {"", "Время пробития", "", " мc", "", true, false, true, false, 100.0, 3, 0, 0, 2000.0, 0.0, 50.0, false, false, false, 0}, // Временные задержки. Время пробития, мс
+            /*2 */ {"", "Пауза перед контролем Z", "", " мс", "", true, false, true, false, 3.0, 3, 0, 0, 1000.0, 0.0, 50.0, false, false, false, 0}, // Временные задержки. Время перед началом контроля Z, мс
             /*3 */ {"", "", "", "", "", false, false, false, false, 100.0, 3, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
             /*4 */ {"", "", "", "", "", false, false, false, false, 100.0, 3, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
             /*5 */ {"", "", "", "", "", false, false, false, false, 10.0, 3, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
@@ -103,7 +103,7 @@ StructStr Screens[MAX_QTY_SCR][MAX_STR] = // структура экрана
             /*18*/ {"", "", "", "", "", false, false, false, false, 10.0, 3, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
             /*19*/ {"", "", "", "", "", false, false, false, false, 10.0, 3, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
         },
-        // Экран 4 - Экран 4
+        // Экран 4 - 0
         {
             /*0 */ {"", "", "", "", "", false, false, false, false, 0.0, 0, 0, 4, 150.0, -50.0, 1.0, false, false, false, 0},
             /*1 */ {"", "", "", "", "", false, false, false, false, 400.0, 0, 0, 0, 400.0, 0.0, 1.0, false, false, false, 0},
@@ -126,7 +126,7 @@ StructStr Screens[MAX_QTY_SCR][MAX_STR] = // структура экрана
             /*18*/ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
             /*19*/ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
         },
-        // Экран 5 - Экран 5
+        // Экран 5 - 0
         {
             /*0 */ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 6, 0.0, 0.0, 0.0, false, false, false, 0},
             /*1 */ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, true, false, false, 0},
@@ -149,7 +149,7 @@ StructStr Screens[MAX_QTY_SCR][MAX_STR] = // структура экрана
             /*18*/ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
             /*19*/ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
         },
-        // Экран 6 - Экран 6
+        // Экран 6 - 0
         {
             /*0 */ {"", "", "", "", "", false, false, false, false, 10.0, 0, 4, 5, 0.0, 0.0, 0.0, false, false, false, 0},
             /*1 */ {"", "", "", "", "", false, false, false, false, 500.0, 0, 0, 0, 1000.0, 0.0, 50.0, false, false, false, 0},
@@ -172,7 +172,7 @@ StructStr Screens[MAX_QTY_SCR][MAX_STR] = // структура экрана
             /*18*/ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
             /*19*/ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
         },
-        // Экран 7 - Экран 7
+        // Экран 7 - 0
         {
             /*0 */ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
             /*1 */ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
@@ -195,7 +195,7 @@ StructStr Screens[MAX_QTY_SCR][MAX_STR] = // структура экрана
             /*18*/ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
             /*19*/ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
         },
-        // Экран 8 - Экран 8
+        // Экран 8 - 0
         {
             /*0 */ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
             /*1 */ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
@@ -218,7 +218,7 @@ StructStr Screens[MAX_QTY_SCR][MAX_STR] = // структура экрана
             /*18*/ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
             /*19*/ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
         },
-        // Экран 9 - Экран 9
+        // Экран 9 - 0
         {
             /*0 */ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 100.0, 0.0, 0.1, false, false, false, 0},
             /*1 */ {"", "", "", "", "", false, false, false, false, 10.0, 0, 0, 0, 0.0, 0.0, 0.0, false, false, false, 0},
