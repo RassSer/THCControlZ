@@ -11,7 +11,8 @@
 #include "Generator.h"
 #include "EEManager.h"
 #include "RunningAverage.h"
-#include "Menu\Menu.h"
+#include <Menu.h>
+#include "RefStruct.h"
 #include "GyverOLEDCustom.h"
 #include "GyverOLED.h"
 #include "GyverEncoder.h"
@@ -39,22 +40,55 @@
 #define EDGE_NEG_MODE PCNT_COUNT_DIS // PCNT_COUNT_INC = считать оба фронта
 
 #define PRINT_MS 250
-#define TIMEOUT_US 1000000 // нет событий 1 с -> частота 0
-#define EMA_ALPHA 0.0f     // 0 = без сглаживания, 0.2..0.3 = мягче
+#define TIMEOUT_MIN_US 1000000  // минимум ожидания импульсов, мкс (нет сигнала -> частота 0)
+#define TIMEOUT_MAX_US 10000000 // максимум ожидания импульсов, мкс
+#define TIMEOUT_PERIODS 3       // ждём не меньше 3 периодов сигнала: иначе сигнал ниже ~1 Гц сбрасывался в 0 между импульсами
+#define EMA_ALPHA 0.0f          // 0 = без сглаживания, 0.2..0.3 = мягче
+
+#define FREQ_JUMP_RATIO 1.5f // отбраковка выбросов: допустимый скачок частоты за одно окно
+#define FREQ_JUMP_ACCEPT 2   // столько подозрительных подряд -> считаем, что сигнал реально изменился
 
 #define INIT_KEY 6 // ключ первого запуска. 0-254, на выбор
 
-#define NOM_PIN_BLUE_LED 15 // номер Pin. Выход. Синий светодиoд
+#define THC_PINMAP_NAME "s2-mini"
 // --- НАСТРОЙКА ПИНОВ ---
-#define PIN_PULSE 7           // номер Pin. Вход аппаратного счетчика. Напряжение дуги
-#define PIN_TORCH_ON_INPUT 34 // номер Pin. Вход. Сигнал включения дуги от FluidNC
-#define PIN_ARC_OK_OUTPUT 35  // номер Pin. Выход. Сигнал разрешения движения по X/Y от FluidNC
-#define PIN_RELAY_SELECT 33   // номер Pin. Выход. Реле выбора управления осью Z между FluidNC и THC
-#define THC_Z_STEP_PIN 16     // номер Pin. Выход. Шаговый импульс оси Z
-#define THC_Z_DIR_PIN 17      // номер Pin. Выход. Направление оси Z
+// Распиновка зависит от чипа: у классического ESP32 (48-pin) GPIO6..11 заняты
+// SPI-флешем, а GPIO34..39 работают только на вход. У ESP32-S2 таких ограничений нет.
+#if defined(CONFIG_IDF_TARGET_ESP32)
 
-#define DEFAULT_TIME_BOUNCE_BTN_MS 50 // Дефолтное время дребезга кнопок в милисекундах
+#undef THC_PINMAP_NAME
+#define THC_PINMAP_NAME "esp32-48pin"
+#define NOM_PIN_BLUE_LED 15     // Выход. Синий светодиод
+#define PIN_PULSE 25            // Вход PCNT. Напряжение дуги
+#define PIN_TORCH_ON_INPUT 35   // Вход (только вход). Включение дуги от FluidNC
+#define PIN_ARC_OK_OUTPUT 23    // Выход. Разрешение движения по X/Y от FluidNC
+#define PIN_RELAY_SELECT 13     // Выход. Реле выбора управления осью Z
+#define THC_Z_STEP_PIN 18       // Выход. Шаговый импульс оси Z
+#define THC_Z_DIR_PIN 19        // Выход. Направление оси Z
+#define NOM_PIN_BTNUP 32        // Вход. Кнопка. Вверх
+#define NOM_PIN_BTNDOWN 33      // Вход. Кнопка. Вниз
+#define NOM_PIN_BTNOK 4 // Вход. Кнопка. Ок (26 отдан под I2C SDA)
+#define NOM_PIN_BUZZER 14       // Выход. Буззер
+#define NOM_PIN_SLIDER 34       // Аналоговый вход ADC1_CH6. Слайдер напряжения дуги
+#define NOM_PIN_LIMIT_SWITCH 36 // Вход (только вход). Концевик Z (27 отдан под I2C SCL)
+#define NOM_PIN_UP_OUTPUT 17    // Выход. Команда вверх
+#define NOM_PIN_DOWN_OUTPUT 16  // Выход. Команда вниз
+#ifndef NOM_PIN_SDA
+#define NOM_PIN_SDA 26 // I2C SDA (подключено на GPIO26)
+#endif
+#ifndef NOM_PIN_SCL
+#define NOM_PIN_SCL 27 // I2C SCL (подключено на GPIO27)
+#endif
 
+#else
+
+#define NOM_PIN_BLUE_LED 15    // номер Pin. Выход. Синий светодиoд
+#define PIN_PULSE 7            // номер Pin. Вход аппаратного счетчика. Напряжение дуги
+#define PIN_TORCH_ON_INPUT 34  // номер Pin. Вход. Сигнал включения дуги от FluidNC
+#define PIN_ARC_OK_OUTPUT 35   // номер Pin. Выход. Сигнал разрешения движения по X/Y от FluidNC
+#define PIN_RELAY_SELECT 33    // номер Pin. Выход. Реле выбора управления осью Z между FluidNC и THC
+#define THC_Z_STEP_PIN 16      // номер Pin. Выход. Шаговый импульс оси Z
+#define THC_Z_DIR_PIN 17       // номер Pin. Выход. Направление оси Z
 #define NOM_PIN_BTNUP 2        // номер Pin. Вход. Кнопка. Вверх
 #define NOM_PIN_BTNDOWN 3      // номер Pin. Вход. Кнопка. Вниз
 #define NOM_PIN_BTNOK 4        // номер Pin. Вход. Кнопка. Ок
@@ -63,6 +97,11 @@
 #define NOM_PIN_LIMIT_SWITCH 9 // номер Pin. Вход. Концевик Z верхнее положение
 #define NOM_PIN_UP_OUTPUT 11   // номер Pin. Выход. Команда вверх, если управление идет от внешней платы
 #define NOM_PIN_DOWN_OUTPUT 10 // номер Pin. Выход. Команда вниз, если управление идет от внешней платы
+#define NOM_PIN_SDA 37         // номер Pin OLED 2.4" SDA
+#define NOM_PIN_SCL 39         // номер Pin OLED 2.4" SCL
+
+#endif
+#define DEFAULT_TIME_BOUNCE_BTN_MS 50 // Дефолтное время дребезга кнопок в милисекундах
 
 #define MS_100 20  // милисекунды для моргания
 #define MS_300 20  // милисекунды для моргания
@@ -85,30 +124,17 @@ const int MAX_SPEED = 4000; // Максимальная скорость мот�
 // глобальные переменные
 //------------------------------------------------------------
 
-Screen ArrScr(3); // класс экранов
+// Количество экранов, которые обслуживает меню (Screens[][] в Menu.cpp):
+// 0 - Главный, 1 - Зад. Напр., 2 - Скорость, 3 - Временные задержки.
+// Инициализация меню и резерв памяти - в setup(): ArrScr.Begin();
+Screen ArrScr(4); // класс экранов
 
 //------------------------------------------------------------
 // Структура запоминаемых данных
 //------------------------------------------------------------
-struct StructRef
-{
-  float &DeltaVoltage = Screens[0][2].Param; // Ссылка. Заданное напряжение, В. Дельта напряжения, В
-  float &Sensitivity = Screens[0][3].Param;  // Ссылка. Заданное напряжение, В. Чувствительность, 50-100%
-
-  float &TechMaxVoltagePotenciometr = Screens[1][1].Param; // Ссылка. Заданное напряжение, В. Технический максимум напряжения, при макс значении на потенциометре, В
-  float &TechMinVoltagePotenciometr = Screens[1][2].Param; // Ссылка. Заданное напряжение, В. Технический минимум напряжения, при мин значении на потенциометре, В
-  float &MinVoltageControlZ = Screens[1][3].Param;         // Ссылка. Заданное напряжение, В. Минимальное напряжение выше которого идет контроль оси Z
-
-  float &StepAngle = Screens[2][1].Param;    // Ссылка. Скорость, 50-100%. Угол шага, °
-  float &Acceleration = Screens[2][2].Param; // Ссылка. Скорость, 50-100%. Ускорение
-  float &MaxSpeed = Screens[2][3].Param;     // Ссылка. Скорость, 50-100%. Максимальная скорость, об/мин
-  float &MinSpeed = Screens[2][4].Param;     // Ссылка. Скорость, 50-100%. Минимальная скорость, об/мин
-
-  float &TimePiercing = Screens[3][1].Param;       // Ссылка. Временные задержки. Время пробития, мс
-  float &TimeBeforeControlZ = Screens[3][2].Param; // Ссылка. Временные задержки. Время перед началом контроля Z, мс
-};
-//------------------------------------------------------------
-StructRef Ref;
+// Ссылки на параметры меню: структура и объект объявлены в RefStruct.h,
+// объект Ref создаётся в Menu.cpp сразу после таблицы Screens.
+extern StructRef Ref;
 //------------------------------------------------------------
 
 //------------------------------------------------------------
@@ -167,7 +193,6 @@ void loop();
 void Display();
 void DataToSend(); // Функция для формирования отправляемых данных
 void TestLive();   // Функция для показания что жив CPU на дисплее
-void ReservMemoryForScrDisplay();
 
 TON TmrPiercing;          // Таймер задержки пробивки металла
 TON TmrBeforeControlZ;    // Таймер задержки перед началом контроля напряжения на оси Z
@@ -182,7 +207,7 @@ void DefaultValueInit();                          // Функция для ин�
 
 // ------------------------------------------------------------------ СОСТОЯНИЕ
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
-static volatile uint32_t s_N = 10;    // импульсов на событие
+static volatile uint32_t s_N = N_MIN; // импульсов на событие (старт с 1: быстрый захват и на 2 кГц, и на 1 Гц)
 static volatile uint64_t s_total = 0; // накопленные импульсы (только полные блоки)
 static volatile int64_t s_lastUs = 0; // метка последнего события
 static volatile uint32_t s_events = 0;
@@ -192,10 +217,15 @@ static uint64_t g_baseP = 0;
 static int64_t g_baseT = 0;
 static bool g_haveBase = false;
 static float g_freqHz = 0.0f;
+static uint16_t g_badSamples = 0; // подозрительных измерений подряд (отбраковка выбросов)
 
 uint16_t x, i;
 
 const unsigned long PIERCE_DELAY_MS = 600;
+
+// GyverOLED<SSD1306_128x64, OLED_NO_BUFFER> oled(0x3C, &Wire);
+GyverOLED<SSD1306_128x64, OLED_NO_BUFFER> oled(0x3C, &Wire);
+//  GyverOLED<SSH1106_128x64> oled;
 
 // ------------------------------------------------------------------ ISR
 // Вызывается раз в N импульсов -> нагрузка минимальна даже на сотнях кГц.
@@ -305,20 +335,37 @@ static bool freq_update()
     g_baseP = p;
     g_baseT = t;
     g_haveBase = true;
+    g_badSamples = 0; // смена N - это законный перезапуск окна
     return false;
   }
 
   int64_t now = esp_timer_get_time();
 
-  // нет импульсов — обнуляем и расширяем чувствительность
-  if (now - t > TIMEOUT_US)
+  // Таймаут отсутствия импульсов. Он должен быть не меньше времени накопления
+  // одного блока (N импульсов), иначе на частотах ниже ~1 Гц частота
+  // сбрасывалась в 0 между импульсами, хотя сигнал есть.
+  int64_t TimeoutUs = TIMEOUT_MIN_US;
+  if (g_freqHz > 0.0f)
   {
+    float BlockUs = (float)((double)s_N * 1000000.0 / (double)g_freqHz); // время блока N импульсов, мкс
+    int64_t Needed = (int64_t)(BlockUs * (float)TIMEOUT_PERIODS);
+    if (Needed > TimeoutUs)
+      TimeoutUs = Needed;
+  }
+  if (TimeoutUs > TIMEOUT_MAX_US)
+    TimeoutUs = TIMEOUT_MAX_US;
+
+  // нет импульсов — обнуляем и повышаем чувствительность
+  if (now - t > TimeoutUs)
+  {
+    bool WasValid = (g_freqHz > 0.0f); // обнуление сообщаем только один раз
     g_freqHz = 0.0f;
+    g_badSamples = 0;
     if (s_N > N_MIN)
       pcnt_apply_N(N_MIN);
     g_baseP = p;
     g_baseT = t;
-    return false;
+    return WasValid; // сигнала нет: частота и напряжение должны обнулиться
   }
 
   uint64_t dP = p - g_baseP;
@@ -330,6 +377,28 @@ static bool freq_update()
     return false; // копим до половины окна
 
   float f = (float)((double)dP * 1000000.0 / (double)dT);
+
+  // Отбраковка "просадок". Ошибка измерения может только занизить частоту:
+  // в s_total всегда добавляется ровно N, а если ISR не успел за время блока
+  // (запись во флеш, WiFi) - одно событие теряется и частота получается в 2 раза
+  // ниже реальной. Такое значение нельзя отдавать в регулятор высоты (плазма
+  // "просядет" на сотни вольт и ось рванёт вниз), поэтому пробуем ещё раз с
+  // новой опорной точки. Если просадка повторилась FREQ_JUMP_ACCEPT раз подряд -
+  // значит дуга реально погасла/просела, принимаем.
+  // Рост частоты (розжиг дуги) проходит сразу: завысить её измерение не может.
+  if (g_freqHz > 0.0f)
+  {
+    float Ratio = f / g_freqHz;
+
+    if ((Ratio < (1.0f / FREQ_JUMP_RATIO)) and (g_badSamples < FREQ_JUMP_ACCEPT))
+    {
+      g_badSamples++;
+      g_baseP = p; // перезапускаем окно измерения
+      g_baseT = t;
+      return false;
+    }
+  }
+  g_badSamples = 0;
 
   if (EMA_ALPHA > 0.0f && g_freqHz > 0.0f)
     g_freqHz += EMA_ALPHA * (f - g_freqHz);
@@ -362,6 +431,8 @@ void setup()
   esp_reset_reason_t reason = esp_reset_reason();
   Serial.print("Reset reason: ");
   Serial.println(reason);
+  Serial.print("PINMAP: ");
+  Serial.println(THC_PINMAP_NAME);
 
   Serial.println("\n=== Reciprocal frequency meter (PCNT + esp_timer) ===");
   pcnt_init();
@@ -375,9 +446,32 @@ void setup()
   LimitZ.ModePin(NOM_PIN_LIMIT_SWITCH); // Кнопка. Сигнал концевика Z верхнее положение
   BuzzerWarning.Init(50, 50, 1);        // моргание 1 раз по 50 мсек
 
+  pinMode(NOM_PIN_BLUE_LED, OUTPUT); // выход Синий светодиод
+
+  //  Инициализируем шины
+  Wire.begin(NOM_PIN_SDA, NOM_PIN_SCL); // SDA, SCL для первой шины
+
+  // Диагностика шины: печатаем адреса, которые отвечают (SSD1306 обычно 0x3C)
+  Serial.print("I2C scan:");
+  for (uint8_t ScanAddr = 1; ScanAddr < 127; ScanAddr++)
+  {
+    Wire.beginTransmission(ScanAddr);
+    if (Wire.endTransmission() == 0)
+    {
+      Serial.print(" 0x");
+      Serial.print(ScanAddr, HEX);
+    }
+  }
+  Serial.println();
+
+  oled.init();
+  oled.clear();
+  oled.setCursor(0, 0);
+  oled.setScale(1);
+
   setCpuFrequencyMhz(240); // Устанавливаем частоту CPU в 240 МГц
 
-  ReservMemoryForScrDisplay(); // резервируем память для дисплея
+  ArrScr.Begin(); // инициализируем меню и один раз резервируем память под строки
 
   EEPROM.begin(512); // резервируем блок во флэш памяти
                      //  DefaultValueInit();            // Функция для инициализации значений по умолчанию
@@ -412,7 +506,7 @@ void setup()
   xTaskCreatePinnedToCore(
       TaskDisplayCicle, /* Функция для задачи */
       "TaskDisplay",    /* Имя задачи */
-      1024,             /* Размер стека */
+      4096,             /* Размер стека. 1024 мало: новое меню (String + разбор UTF-8) переполняет стек -> panic */
       NULL,             /* Параметр задачи */
       2,                /* Приоритет */
       &TaskDisplay,     /* Выполняемая операция */
@@ -439,23 +533,14 @@ void setup()
 
 void loop()
 {
-  if (BtnDown.Q)
-  {
-    BtnMenuDown = true;
-  }
 
-  // Serial.print("BtnMenuDown = ");
-  // Serial.println(BtnMenuDown);
-
-  if (BtnUp.Q)
-  {
-    BtnMenuUp = true;
-  }
-
-  freq_update();
+  // Частота обновляется примерно раз в TARGET_WINDOW_US (10 раз/с).
+  // Напряжение пересчитываем сразу по свежему измерению, иначе регулятор Z
+  // работал с устаревшим значением ещё 250 мс (было только по PRINT_MS).
+  bool IsNewFreq = freq_update();
 
   static uint32_t t0 = 0;
-  if (millis() - t0 >= PRINT_MS)
+  if (IsNewFreq or (millis() - t0 >= PRINT_MS))
   {
     t0 = millis();
     float Volt = 0.0;
@@ -536,17 +621,21 @@ void Display()
   float CurrentSpeedHZ = stepper->getCurrentSpeedInMilliHz() / 1000.0;                 // Переводим миллиГерцы в нормальные импульсы в секунду (Гц)
   Screens[2][0].Param = Screens[0][4].Param = (CurrentSpeedHZ * Ref.StepAngle) / 60.0; // Для отображения скорости об/мин
 
+  Serial.println("========");
+
   // oled.setCursor(0, 0);
   for (x = 0; x < MAX_STR_DISPLAY; x++)
   {
-    // if (ArrScr.NeedUpdateStrDisplay[x])
+    //if (ArrScr.NeedUpdateStrDisplay[x])
     {
       ;
-      // oled.setCursor(0, x);
-      // oled.print(ArrScr.StrForLCD[x]);
+      oled.setCursor(0, x);
+      oled.print(ArrScr.StrForLCD[x]);
+      // Serial.print("ArrScr.StrForLCD[x] = ");
+      // Serial.println(ArrScr.StrForLCD[x]);
 
-      strncpy(PutData_1.StructArrScr[x].ArrScr, ArrScr.StrForLCD[x].c_str(), MAX_STR_LEN - 1);
-      PutData_1.StructArrScr[x].ArrScr[MAX_STR_LEN - 1] = '\0'; // гарантия завершения
+      // strncpy(PutData_1.StructArrScr[x].ArrScr, ArrScr.StrForLCD[x].c_str(), MAX_STR_LEN - 1);
+      // PutData_1.StructArrScr[x].ArrScr[MAX_STR_LEN - 1] = '\0'; // гарантия завершения
       // Serial.print("PutData_1.ArrScr[");
       // Serial.print(x);
       // Serial.print("] = ");
@@ -653,16 +742,16 @@ void Task2code(void *pvParameters)
 
       float ImpPerSec = 60.0 * SetSpeedRPM / Ref.StepAngle; // Пересчет количество импульсов/секунду из об/мин
 
-      Serial.println("========");
-      Serial.print("Ref.DeltaVoltage = ");
-      Serial.println(Ref.DeltaVoltage);
-      Serial.print("AInSetVoltage.QValue = ");
-      Serial.println(AInSetVoltage.QValue);
-      Serial.print("SetSpeedRPM = ");
-      Serial.println(SetSpeedRPM);
-      Serial.print("ImpPerSec = ");
-      Serial.println(ImpPerSec);
-      Serial.println("");
+      // Serial.println("========");
+      // Serial.print("Ref.DeltaVoltage = ");
+      // Serial.println(Ref.DeltaVoltage);
+      // Serial.print("AInSetVoltage.QValue = ");
+      // Serial.println(AInSetVoltage.QValue);
+      // Serial.print("SetSpeedRPM = ");
+      // Serial.println(SetSpeedRPM);
+      // Serial.print("ImpPerSec = ");
+      // Serial.println(ImpPerSec);
+      // Serial.println("");
 
       stepper->setSpeedInHz(ImpPerSec); // Меняем частоту на лету (аппаратно)
 
@@ -693,19 +782,19 @@ void Task2code(void *pvParameters)
     BtnDown.ReadDIn(); // читаем состояние кнопки выбора вниз в меню
     BtnUp.ReadDIn();   // читаем состояние кнопки выбора вверх в меню
 
-    if (BtnOk.QOnce())
+    if (BtnOk.QFront)
     {
       BtnMenuOk = true;
       // Serial.print("BtnMenuOk = ");
       // Serial.println(BtnMenuOk);
     }
-    if (BtnDown.QOnce())
+    if (BtnDown.QFront)
     {
       BtnMenuDown = true;
       // Serial.print("BtnMenuDown = ");
       // Serial.println(BtnMenuDown);
     }
-    if (BtnUp.QOnce())
+    if (BtnUp.QFront)
     {
       BtnMenuUp = true;
       // Serial.print("BtnMenuUp = ");
@@ -858,29 +947,6 @@ void TestLive()
 }
 
 //------------------------------------------------------------
-
-//------------------------------------------------------------
-// Функция резервирования памяти для строк
-//------------------------------------------------------------
-void ReservMemoryForScrDisplay()
-{
-  for (int s = 0; s < MAX_QTY_SCR / 2; s++)
-  {
-    for (int i = 0; i < MAX_STR; i++)
-    {
-      // for (int k = 0; k < 5; k++) {
-      // Резервируем 100 байт под каждую из 5 строк в структуре
-      Screens[s][i].Str[0].reserve(2);   // Выбор
-      Screens[s][i].Str[1].reserve(100); // Название
-      Screens[s][i].Str[2].reserve(10);  // Значение
-      Screens[s][i].Str[3].reserve(15);  // Ед. изм.
-      Screens[s][i].Str[4].reserve(2);   // Флаг
-                                         // Screens[s][i].Str[k].reserve(100);
-                                         // }
-      yield();                           // Обязательно! Даем системе "подышать"
-    }
-  }
-}
 
 //------------------------------------------------------------
 // Функция для инициализации значений по умолчанию
